@@ -1,0 +1,53 @@
+{
+    "model_info": {
+        "model_type": "RandomForestClassifier",
+        "target_classes": ["Fatal", "Minor Injury", "Severe Injury"],
+        "training_date": "2024-01-15"
+    },
+    "preprocessing_info": {
+        "numeric_features": [
+            "Crash Speed (km/h)",
+            "Impact Angle (degrees)",
+            "Driver Age",
+            "Driver Experience (years)",
+            "Visibility Distance (m)",
+            "Vehicle Age (years)",
+            "Alcohol Level (BAC%)"
+        ],
+        "categorical_features": [
+            "Weather Conditions",
+            "Road Conditions",
+            "Crash Type",
+            "Vehicle Type",
+            "Distraction Level",
+            "Time of Day",
+            "Traffic Density"
+        ],
+        "binary_features": [
+            "Airbag Deployed",
+            "Seatbelt Used",
+            "Brake Condition",
+            "Tire Condition"
+        ],
+        "all_features": [
+            "Crash Speed (km/h)",
+            "Impact Angle (degrees)",
+            "Driver Age",
+            "Driver Experience (years)",
+            "Visibility Distance (m)",
+            "Vehicle Age (years)",
+            "Alcohol Level (BAC%)",
+            "Weather Conditions",
+            "Road Conditions",
+            "Crash Type",
+            "Vehicle Type",
+            "Distraction Level",
+            "Time of Day",
+            "Traffic Density",
+            "Airbag Deployed",
+            "Seatbelt Used",
+            "Brake Condition",
+            "Tire Condition"
+        ]
+    }
+}

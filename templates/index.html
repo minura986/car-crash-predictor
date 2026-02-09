@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Car Crash Severity Predictor</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --secondary-color: #3498db;
+            --success-color: #27ae60;
+            --warning-color: #f39c12;
+            --danger-color: #e74c3c;
+            --info-color: #17a2b8;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+            border-bottom: 5px solid var(--warning-color);
+        }
+        
+        .card {
+            border: none;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            margin-bottom: 1.5rem;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+        }
+        
+        .card-header {
+            border-bottom: 2px solid rgba(0,0,0,0.1);
+            font-weight: bold;
+        }
+        
+        .step-circle {
+            background: linear-gradient(135deg, var(--secondary-color), var(--info-color));
+            color: white;
+            font-size: 2rem;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+        
+        .form-control:focus, .form-select:focus {
+            border-color: var(--secondary-color);
+            box-shadow: 0 0 0 0.25rem rgba(52, 152, 219, 0.25);
+        }
+        
+        .btn-primary {
+            background-color: var(--secondary-color);
+            border-color: var(--secondary-color);
+        }
+        
+        .btn-primary:hover {
+            background-color: #2980b9;
+            border-color: #2980b9;
+        }
+        
+        .risk-high {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: white;
+        }
+        
+        .risk-moderate {
+            background: linear-gradient(135deg, #f39c12, #e67e22);
+            color: white;
+        }
+        
+        .risk-low {
+            background: linear-gradient(135deg, #27ae60, #229954);
+            color: white;
+        }
+        
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 9999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .form-label {
+            font-weight: 600;
+            color: var(--primary-color);
+        }
+        
+        .required::after {
+            content: " *";
+            color: var(--danger-color);
+        }
+        
+        .slider-value {
+            font-weight: bold;
+            color: var(--secondary-color);
+        }
+        
+        .footer {
+            background-color: var(--primary-color);
+            color: white;
+            border-top: 3px solid var(--warning-color);
+        }
+        
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            .card {
+                margin-bottom: 1rem;
+            }
+            
+            .btn-lg {
+                padding: 0.5rem 1rem;
+                font-size: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid px-0">
+        <!-- Header -->
+        <header class="header py-4 mb-4">
+            <div class="container">
+                <div class="row align-items-center">
+                    <div class="col-md-2 text-center">
+                        <div class="display-1">
+                            <i class="fas fa-car-crash"></i>
+                        </div>
+                    </div>
+                    <div class="col-md-10">
+                        <h1 class="display-4 fw-bold">Car Crash Severity Predictor</h1>
+                        <p class="lead mb-0">Decision Support System for Accident Analysis & Safety Assessment</p>
+                        <div class="mt-2">
+                            <span class="badge bg-warning" id="modelStatusBadge">
+                                <i class="fas fa-spinner fa-spin"></i> Loading Model...
+                            </span>
+                            <span class="badge bg-info ms-2" id="featureCountBadge">
+                                <i class="fas fa-list"></i> Features: Loading...
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="container">
+            <!-- Alert Container -->
+            <div id="alertContainer"></div>
+
+            <!-- Loading Overlay -->
+            <div id="loadingOverlay" class="loading-overlay d-none">
+                <div class="text-center">
+                    <div class="spinner-border text-light" style="width: 4rem; height: 4rem;" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <h3 class="text-white mt-4">Processing Prediction...</h3>
+                    <p class="text-light">Analyzing accident parameters...</p>
+                </div>
+            </div>
+
+            <!-- Prediction Form -->
+            <form id="predictionForm">
+                <div class="row g-4">
+                    <!-- Measurements Column -->
+                    <div class="col-xl-4 col-lg-6">
+                        <div class="card h-100">
+                            <div class="card-header bg-primary text-white">
+                                <h3 class="card-title mb-0">
+                                    <i class="fas fa-tachometer-alt"></i> Measurements
+                                </h3>
+                            </div>
+                            <div class="card-body">
+                                <div id="numericFields">
+                                    <!-- Numeric fields will be loaded here -->
+                                    <div class="text-center py-5">
+                                        <div class="spinner-border text-primary" role="status">
+                                            <span class="visually-hidden">Loading...</span>
+                                        </div>
+                                        <p class="mt-2">Loading measurement fields...</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Environment Column -->
+                    <div class="col-xl-4 col-lg-6">
+                        <div class="card h-100">
+                            <div class="card-header bg-success text-white">
+                                <h3 class="card-title mb-0">
+                                    <i class="fas fa-cloud-sun"></i> Environment & Conditions
+                                </h3>
+                            </div>
+                            <div class="card-body">
+                                <div id="categoricalFields">
+                                    <!-- Categorical fields will be loaded here -->
+                                    <div class="text-center py-5">
+                                        <div class="spinner-border text-success" role="status">
+                                            <span class="visually-hidden">Loading...</span>
+                                        </div>
+                                        <p class="mt-2">Loading environment fields...</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Safety Factors Column -->
+                    <div class="col-xl-4 col-lg-12">
+                        <div class="card h-100">
+                            <div class="card-header bg-warning text-dark">
+                                <h3 class="card-title mb-0">
+                                    <i class="fas fa-shield-alt"></i> Safety & Vehicle Factors
+                                </h3>
+                            </div>
+                            <div class="card-body">
+                                <div id="binaryFields">
+                                    <!-- Binary fields will be loaded here -->
+                                    <div class="text-center py-5">
+                                        <div class="spinner-border text-warning" role="status">
+                                            <span class="visually-hidden">Loading...</span>
+                                        </div>
+                                        <p class="mt-2">Loading safety fields...</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Form Actions -->
+                <div class="text-center mt-5 mb-4">
+                    <div class="d-flex flex-column flex-md-row justify-content-center align-items-center gap-3">
+                        <button type="submit" class="btn btn-primary btn-lg px-5 py-3">
+                            <i class="fas fa-bolt me-2"></i> Predict Severity
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary btn-lg px-4 py-3" onclick="fillTestData('fatal')">
+                            <i class="fas fa-skull me-2"></i> Load Fatal Test
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary btn-lg px-4 py-3" onclick="fillTestData('minor')">
+                            <i class="fas fa-user-injured me-2"></i> Load Minor Test
+                        </button>
+                        <button type="reset" class="btn btn-outline-danger btn-lg px-4 py-3">
+                            <i class="fas fa-redo me-2"></i> Reset Form
+                        </button>
+                    </div>
+                    <p class="text-muted mt-3">
+                        <small><i class="fas fa-info-circle me-1"></i> Fill all fields for accurate prediction</small>
+                    </p>
+                </div>
+            </form>
+
+            <!-- Results Section -->
+            <div id="resultsSection" class="d-none mt-5">
+                <div class="card shadow-lg border-0">
+                    <div class="card-header bg-dark text-white py-3">
+                        <h3 class="card-title mb-0">
+                            <i class="fas fa-chart-line me-2"></i> Prediction Results
+                            <span id="predictionTimestamp" class="float-end badge bg-light text-dark">
+                                <i class="fas fa-clock me-1"></i> Just now
+                            </span>
+                        </h3>
+                    </div>
+                    <div class="card-body">
+                        <!-- Main Prediction Result -->
+                        <div class="row mb-5">
+                            <div class="col-md-8">
+                                <div id="predictionResult" class="text-center p-4 rounded">
+                                    <!-- Result will be displayed here -->
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="card h-100">
+                                    <div class="card-header bg-info text-white">
+                                        <h5 class="mb-0"><i class="fas fa-chart-pie me-2"></i> Risk Analysis</h5>
+                                    </div>
+                                    <div class="card-body">
+                                        <div class="text-center">
+                                            <div id="riskGauge" class="mb-3" style="height: 120px;">
+                                                <!-- Risk gauge will be drawn here -->
+                                            </div>
+                                            <div id="riskDetails">
+                                                <!-- Risk details will be loaded here -->
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Detailed Information -->
+                        <div class="row mt-4">
+                            <div class="col-lg-8">
+                                <div class="card h-100">
+                                    <div class="card-header">
+                                        <h5><i class="fas fa-clipboard-list me-2"></i> Input Parameters Summary</h5>
+                                    </div>
+                                    <div class="card-body">
+                                        <div class="table-responsive">
+                                            <table class="table table-hover table-sm" id="inputParamsTable">
+                                                <thead class="table-light">
+                                                    <tr>
+                                                        <th>Parameter</th>
+                                                        <th>Value</th>
+                                                        <th>Risk Level</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    <!-- Input data will be loaded here -->
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-lg-4">
+                                <div class="card h-100">
+                                    <div class="card-header">
+                                        <h5><i class="fas fa-robot me-2"></i> Model Information</h5>
+                                    </div>
+                                    <div class="card-body">
+                                        <ul class="list-group list-group-flush" id="modelInfo">
+                                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                                <span class="fw-bold">Status:</span>
+                                                <span class="badge bg-success" id="modelStatus">Loaded</span>
+                                            </li>
+                                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                                <span class="fw-bold">Type:</span>
+                                                <span id="modelType">Pipeline</span>
+                                            </li>
+                                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                                <span class="fw-bold">Features Used:</span>
+                                                <span id="featuresUsed">18</span>
+                                            </li>
+                                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                                <span class="fw-bold">Confidence:</span>
+                                                <span id="predictionConfidence">85%</span>
+                                            </li>
+                                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                                <span class="fw-bold">Response Time:</span>
+                                                <span id="responseTime">0.5s</span>
+                                            </li>
+                                        </ul>
+                                        <div class="mt-3">
+                                            <div class="alert alert-info">
+                                                <i class="fas fa-lightbulb me-2"></i> 
+                                                <strong>Note:</strong> This prediction is based on machine learning analysis. Always consult with professionals for real-world safety decisions.
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Probabilities & Recommendations -->
+                        <div class="row mt-4">
+                            <div class="col-md-6">
+                                <div class="card h-100">
+                                    <div class="card-header">
+                                        <h5><i class="fas fa-chart-bar me-2"></i> Probability Distribution</h5>
+                                    </div>
+                                    <div class="card-body">
+                                        <div id="probabilityChart" style="height: 200px;">
+                                            <!-- Probability chart will be drawn here -->
+                                        </div>
+                                        <div id="probabilityDetails" class="mt-3">
+                                            <!-- Probability details will be loaded here -->
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="card h-100">
+                                    <div class="card-header">
+                                        <h5><i class="fas fa-first-aid me-2"></i> Safety Recommendations</h5>
+                                    </div>
+                                    <div class="card-body">
+                                        <div id="recommendations">
+                                            <!-- Recommendations will be loaded here based on prediction -->
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-footer text-center bg-light">
+                        <div class="d-flex flex-wrap justify-content-center gap-2">
+                            <button class="btn btn-outline-primary" onclick="window.location.reload()">
+                                <i class="fas fa-sync-alt me-2"></i> Make Another Prediction
+                            </button>
+                            <button class="btn btn-outline-success" onclick="downloadResults()">
+                                <i class="fas fa-download me-2"></i> Download Report
+                            </button>
+                            <button class="btn btn-outline-info" onclick="shareResults()">
+                                <i class="fas fa-share-alt me-2"></i> Share Results
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- How It Works Section -->
+            <div class="card mt-5">
+                <div class="card-header bg-gradient-primary text-white">
+                    <h4 class="mb-0"><i class="fas fa-question-circle me-2"></i> How It Works</h4>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-md-3 mb-4">
+                            <div class="step-circle mx-auto mb-3">
+                                <i class="fas fa-edit"></i>
+                            </div>
+                            <h5 class="fw-bold">1. Enter Data</h5>
+                            <p class="text-muted">Fill in all accident details across three categories: Measurements, Environment, and Safety Factors.</p>
+                        </div>
+                        <div class="col-md-3 mb-4">
+                            <div class="step-circle mx-auto mb-3">
+                                <i class="fas fa-bolt"></i>
+                            </div>
+                            <h5 class="fw-bold">2. Predict</h5>
+                            <p class="text-muted">Click "Predict Severity" to analyze the data using our machine learning model.</p>
+                        </div>
+                        <div class="col-md-3 mb-4">
+                            <div class="step-circle mx-auto mb-3">
+                                <i class="fas fa-chart-line"></i>
+                            </div>
+                            <h5 class="fw-bold">3. Get Results</h5>
+                            <p class="text-muted">Receive detailed severity prediction with risk level and confidence score.</p>
+                        </div>
+                        <div class="col-md-3 mb-4">
+                            <div class="step-circle mx-auto mb-3">
+                                <i class="fas fa-shield-alt"></i>
+                            </div>
+                            <h5 class="fw-bold">4. Take Action</h5>
+                            <p class="text-muted">Follow personalized safety recommendations based on the analysis.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer py-4 mt-5">
+            <div class="container">
+                <div class="row align-items-center">
+                    <div class="col-md-8">
+                        <div class="d-flex flex-wrap align-items-center gap-3">
+                            <p class="mb-0">
+                                <i class="fas fa-code me-1"></i> Developed with Flask & Machine Learning
+                            </p>
+                            <span class="vr"></span>
+                            <p class="mb-0">
+                                <i class="fas fa-server me-1"></i> Model Status: 
+                                <span id="healthStatus" class="badge bg-secondary ms-1">Checking...</span>
+                            </p>
+                            <span class="vr d-none d-md-block"></span>
+                            <p class="mb-0">
+                                <i class="fas fa-database me-1"></i> Features: 
+                                <span id="totalFeatures" class="badge bg-info ms-1">0</span>
+                            </p>
+                        </div>
+                    </div>
+                    <div class="col-md-4 text-md-end mt-3 mt-md-0">
+                        <div class="btn-group" role="group">
+                            <button class="btn btn-outline-light btn-sm" onclick="toggleTheme()">
+                                <i class="fas fa-moon me-1"></i> Theme
+                            </button>
+                            <button class="btn btn-outline-light btn-sm" onclick="showHelp()">
+                                <i class="fas fa-question me-1"></i> Help
+                            </button>
+                            <button class="btn btn-outline-light btn-sm" onclick="checkHealth()">
+                                <i class="fas fa-heartbeat me-1"></i> Health
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="row mt-3">
+                    <div class="col-12 text-center">
+                        <small>
+                            <i class="fas fa-exclamation-triangle me-1"></i> 
+                            <strong>Disclaimer:</strong> This tool provides predictive analysis for educational purposes only. 
+                            Always consult with professionals for real-world safety decisions.
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Help Modal -->
+    <div class="modal fade" id="helpModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title"><i class="fas fa-question-circle me-2"></i> Help & Instructions</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <h5>How to Use This Tool:</h5>
+                    <ol>
+                        <li><strong>Measurements:</strong> Enter numeric values like speed, driver age, and alcohol level</li>
+                        <li><strong>Environment:</strong> Select weather, road conditions, and traffic density from dropdowns</li>
+                        <li><strong>Safety Factors:</strong> Choose options for airbags, seatbelts, and vehicle condition</li>
+                        <li>Click <strong>"Predict Severity"</strong> to get your analysis</li>
+                        <li>Review the risk level and follow safety recommendations</li>
+                    </ol>
+                    
+                    <h5 class="mt-4">Understanding Results:</h5>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="alert alert-danger">
+                                <h6><i class="fas fa-skull"></i> HIGH RISK (Fatal)</h6>
+                                <small>Immediate medical attention required. High likelihood of fatal injuries.</small>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="alert alert-warning">
+                                <h6><i class="fas fa-user-injured"></i> MODERATE RISK (Severe Injury)</h6>
+                                <small>Medical attention required. Potential for significant injuries.</small>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="alert alert-success">
+                                <h6><i class="fas fa-user-check"></i> LOW RISK (Minor Injury)</h6>
+                                <small>Minor or no injuries expected. Basic first aid may be needed.</small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <h5 class="mt-4">Tips for Accurate Predictions:</h5>
+                    <ul>
+                        <li>Use realistic values based on actual scenarios</li>
+                        <li>Fill in all fields for most accurate predictions</li>
+                        <li>Consider environmental factors carefully</li>
+                        <li>Accurately report safety equipment status</li>
+                        <li>Use test buttons to see example scenarios</li>
+                    </ul>
+                    
+                    <h5 class="mt-4">Keyboard Shortcuts:</h5>
+                    <ul>
+                        <li><kbd>Ctrl</kbd> + <kbd>Enter</kbd>: Submit form</li>
+                        <li><kbd>Esc</kbd>: Clear form</li>
+                        <li><kbd>F1</kbd>: Open help</li>
+                    </ul>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Got it!</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Health Modal -->
+    <div class="modal fade" id="healthModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-info text-white">
+                    <h5 class="modal-title"><i class="fas fa-heartbeat me-2"></i> System Health</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="healthStatusDetails">
+                        <!-- Health status will be loaded here -->
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Main JavaScript -->
+    <script>
+        // Global variables
+        let formConfig = null;
+        let currentPrediction = null;
+        let predictionChart = null;
+        
+        // Initialize when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🚀 Car Crash Severity Predictor Initializing...');
+            
+            // Load saved theme
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'dark') {
+                document.body.setAttribute('data-theme', 'dark');
+            }
+            
+            // Load features configuration
+            loadFeatures();
+            
+            // Check system health
+            checkHealth();
+            
+            // Set up form submission
+            setupForm();
+            
+            // Add keyboard shortcuts
+            setupKeyboardShortcuts();
+            
+            // Initialize tooltips
+            initTooltips();
+        });
+        
+        // Load features configuration from backend
+        function loadFeatures() {
+            showLoading('Loading feature configuration...');
+            
+            fetch('/features')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        formConfig = data;
+                        renderFormFields();
+                        updateModelStatus(data);
+                    } else {
+                        showAlert('Failed to load features: ' + data.error, 'danger');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error loading features:', error);
+                    showAlert('Failed to load features. Please refresh the page.', 'danger');
+                })
+                .finally(() => {
+                    hideLoading();
+                });
+        }
+        
+        // Render form fields based on configuration
+        function renderFormFields() {
+            if (!formConfig) return;
+            
+            // Render numeric fields
+            const numericContainer = document.getElementById('numericFields');
+            numericContainer.innerHTML = '';
+            
+            formConfig.features.numeric.forEach(field => {
+                const fieldHtml = `
+                    <div class="mb-3">
+                        <label for="${field.name}" class="form-label required">${field.display}</label>
+                        <div class="input-group">
+                            <input type="number" 
+                                   class="form-control" 
+                                   id="${field.name}" 
+                                   name="${field.name}"
+                                   min="${field.min}" 
+                                   max="${field.max}" 
+                                   step="${field.step}"
+                                   value="${field.default}"
+                                   required>
+                            <span class="input-group-text">
+                                <i class="fas fa-sliders-h"></i>
+                            </span>
+                        </div>
+                        <div class="form-text">
+                            Range: ${field.min} to ${field.max}
+                        </div>
+                    </div>
+                `;
+                numericContainer.innerHTML += fieldHtml;
+            });
+            
+            // Render categorical fields
+            const categoricalContainer = document.getElementById('categoricalFields');
+            categoricalContainer.innerHTML = '';
+            
+            formConfig.features.categorical.forEach(field => {
+                const optionsHtml = field.options.map(option => 
+                    `<option value="${option}" ${option === field.default ? 'selected' : ''}>${option}</option>`
+                ).join('');
+                
+                const fieldHtml = `
+                    <div class="mb-3">
+                        <label for="${field.name}" class="form-label required">${field.display}</label>
+                        <select class="form-select" id="${field.name}" name="${field.name}" required>
+                            ${optionsHtml}
+                        </select>
+                        <div class="form-text">
+                            Select from ${field.options.length} options
+                        </div>
+                    </div>
+                `;
+                categoricalContainer.innerHTML += fieldHtml;
+            });
+            
+            // Render binary fields
+            const binaryContainer = document.getElementById('binaryFields');
+            binaryContainer.innerHTML = '';
+            
+            formConfig.features.binary.forEach(field => {
+                const optionsHtml = field.options.map(option => `
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" 
+                               type="radio" 
+                               name="${field.name}" 
+                               id="${field.name}_${option.toLowerCase().replace(' ', '_')}" 
+                               value="${option}"
+                               ${option === field.default ? 'checked' : ''}
+                               required>
+                        <label class="form-check-label" for="${field.name}_${option.toLowerCase().replace(' ', '_')}">
+                            ${option}
+                        </label>
+                    </div>
+                `).join('');
+                
+                const fieldHtml = `
+                    <div class="mb-3">
+                        <label class="form-label required">${field.display}</label>
+                        <div class="border rounded p-3 bg-light">
+                            ${optionsHtml}
+                        </div>
+                    </div>
+                `;
+                binaryContainer.innerHTML += fieldHtml;
+            });
+        }
+        
+        // Set up form submission
+        function setupForm() {
+            const form = document.getElementById('predictionForm');
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+                makePrediction();
+            });
+        }
+        
+        // Make prediction
+        function makePrediction() {
+            // Validate form
+            if (!validateForm()) {
+                showAlert('Please fill in all required fields correctly.', 'warning');
+                return;
+            }
+            
+            // Collect form data
+            const formData = new FormData(document.getElementById('predictionForm'));
+            const data = {};
+            
+            for (let [key, value] of formData.entries()) {
+                // Convert numeric values
+                const fieldConfig = [...formConfig.features.numeric, ...formConfig.features.categorical, ...formConfig.features.binary]
+                    .find(field => field.name === key);
+                
+                if (fieldConfig && fieldConfig.type === 'number') {
+                    data[key] = parseFloat(value) || 0;
+                } else {
+                    data[key] = value;
+                }
+            }
+            
+            // Show loading
+            showLoading('Analyzing accident data...');
+            
+            // Send prediction request
+            fetch('/predict', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(data)
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    currentPrediction = result;
+                    displayPredictionResult(result);
+                } else {
+                    throw new Error(result.error || 'Prediction failed');
+                }
+            })
+            .catch(error => {
+                console.error('Prediction error:', error);
+                showAlert('Prediction failed: ' + error.message, 'danger');
+            })
+            .finally(() => {
+                hideLoading();
+            });
+        }
+        
+        // Display prediction result
+        function displayPredictionResult(result) {
+            // Update timestamp
+            const timestamp = document.getElementById('predictionTimestamp');
+            const date = new Date(result.timestamp);
+            timestamp.innerHTML = `<i class="fas fa-clock me-1"></i> ${date.toLocaleTimeString()}`;
+            
+            // Display main prediction
+            const resultContainer = document.getElementById('predictionResult');
+            const riskClass = `risk-${result.risk_level}`;
+            
+            resultContainer.className = `text-center p-4 rounded ${riskClass}`;
+            resultContainer.innerHTML = `
+                <h2 class="display-4 fw-bold mb-3">
+                    <i class="fas fa-${result.risk_level === 'high' ? 'skull' : result.risk_level === 'moderate' ? 'user-injured' : 'user-check'} me-3"></i>
+                    ${result.prediction}
+                </h2>
+                <div class="row">
+                    <div class="col-md-6">
+                        <h5 class="mb-2">Risk Level</h5>
+                        <span class="badge bg-${result.risk_color} fs-5 px-4 py-2">${result.risk_level.toUpperCase()}</span>
+                    </div>
+                    <div class="col-md-6">
+                        <h5 class="mb-2">Confidence</h5>
+                        <div class="fs-4 fw-bold">${(result.confidence * 100).toFixed(1)}%</div>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <p class="lead">Risk Score: ${result.risk_score}/100</p>
+                </div>
+            `;
+            
+            // Update model info
+            document.getElementById('modelType').textContent = result.model_type;
+            document.getElementById('featuresUsed').textContent = result.features_used;
+            document.getElementById('predictionConfidence').textContent = `${(result.confidence * 100).toFixed(1)}%`;
+            document.getElementById('responseTime').textContent = `${result.response_time}s`;
+            
+            // Display input parameters
+            displayInputParameters();
+            
+            // Display probabilities if available
+            if (result.probabilities) {
+                displayProbabilities(result.probabilities);
+            }
+            
+            // Display recommendations
+            displayRecommendations(result);
+            
+            // Show results section
+            document.getElementById('resultsSection').classList.remove('d-none');
+            
+            // Scroll to results
+            document.getElementById('resultsSection').scrollIntoView({ 
+                behavior: 'smooth' 
+            });
+        }
+        
+        // Display input parameters table
+        function displayInputParameters() {
+            const tableBody = document.getElementById('inputParamsTable').querySelector('tbody');
+            tableBody.innerHTML = '';
+            
+            const formData = new FormData(document.getElementById('predictionForm'));
+            
+            for (let [key, value] of formData.entries()) {
+                // Find field display name
+                let displayName = key;
+                let riskLevel = 'low';
+                
+                // Try to find in config
+                const allFields = [...formConfig.features.numeric, ...formConfig.features.categorical, ...formConfig.features.binary];
+                const fieldConfig = allFields.find(field => field.name === key);
+                
+                if (fieldConfig) {
+                    displayName = fieldConfig.display;
+                    
+                    // Determine risk level based on value
+                    if (fieldConfig.type === 'number') {
+                        const numValue = parseFloat(value);
+                        const mid = (fieldConfig.max + fieldConfig.min) / 2;
+                        riskLevel = numValue > mid * 1.5 ? 'high' : numValue > mid ? 'moderate' : 'low';
+                    } else if (fieldConfig.type === 'select' || fieldConfig.type === 'radio') {
+                        // Check if value indicates risk
+                        const riskIndicators = ['No', 'Worn out', 'Heavy Rain', 'Icy', 'Head-on', 'Night', 'Heavy', 'Phone'];
+                        riskLevel = riskIndicators.includes(value) ? 'high' : 'low';
+                    }
+                }
+                
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${displayName}</td>
+                    <td><strong>${value}</strong></td>
+                    <td>
+                        <span class="badge bg-${riskLevel === 'high' ? 'danger' : riskLevel === 'moderate' ? 'warning' : 'success'}">
+                            ${riskLevel.toUpperCase()}
+                        </span>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            }
+        }
+        
+        // Display probabilities
+        function displayProbabilities(probabilities) {
+            const container = document.getElementById('probabilityDetails');
+            container.innerHTML = '';
+            
+            // Create chart if it doesn't exist
+            const ctx = document.createElement('canvas');
+            ctx.id = 'probabilityChartCanvas';
+            document.getElementById('probabilityChart').innerHTML = '';
+            document.getElementById('probabilityChart').appendChild(ctx);
+            
+            // Destroy existing chart
+            if (predictionChart) {
+                predictionChart.destroy();
+            }
+            
+            // Create new chart
+            const labels = Object.keys(probabilities);
+            const data = Object.values(probabilities);
+            const colors = labels.map(label => {
+                if (label.includes('Fatal')) return '#e74c3c';
+                if (label.includes('Severe')) return '#f39c12';
+                return '#27ae60';
+            });
+            
+            predictionChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Probability',
+                        data: data,
+                        backgroundColor: colors,
+                        borderColor: colors.map(c => c.replace('0.6', '1')),
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `${context.dataset.label}: ${(context.raw * 100).toFixed(1)}%`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 1,
+                            ticks: {
+                                callback: function(value) {
+                                    return (value * 100) + '%';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // Display probability details
+            let detailsHtml = '<div class="row">';
+            Object.entries(probabilities).forEach(([label, prob]) => {
+                const percent = (prob * 100).toFixed(1);
+                detailsHtml += `
+                    <div class="col-md-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span>${label}:</span>
+                            <span class="fw-bold">${percent}%</span>
+                        </div>
+                        <div class="progress" style="height: 8px;">
+                            <div class="progress-bar" 
+                                 role="progressbar" 
+                                 style="width: ${percent}%; background-color: ${label.includes('Fatal') ? '#e74c3c' : label.includes('Severe') ? '#f39c12' : '#27ae60'};">
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            detailsHtml += '</div>';
+            container.innerHTML = detailsHtml;
+        }
+        
+        // Display safety recommendations
+        function displayRecommendations(result) {
+            const container = document.getElementById('recommendations');
+            let recommendations = [];
+            
+            if (result.prediction.includes('Fatal')) {
+                recommendations = [
+                    '<i class="fas fa-ambulance text-danger me-2"></i> Immediate emergency medical response required',
+                    '<i class="fas fa-user-md text-danger me-2"></i> Trauma team activation recommended',
+                    '<i class="fas fa-hospital text-danger me-2"></i> Transport to Level 1 trauma center',
+                    '<i class="fas fa-exclamation-triangle text-warning me-2"></i> High risk of life-threatening injuries',
+                    '<i class="fas fa-shield-alt text-info me-2"></i> Review safety equipment and protocols'
+                ];
+            } else if (result.prediction.includes('Severe')) {
+                recommendations = [
+                    '<i class="fas fa-ambulance text-warning me-2"></i> Urgent medical evaluation required',
+                    '<i class="fas fa-user-md text-warning me-2"></i> Hospital admission likely needed',
+                    '<i class="fas fa-brain text-warning me-2"></i> Monitor for internal injuries',
+                    '<i class="fas fa-bone text-warning me-2"></i> X-rays and CT scans recommended',
+                    '<i class="fas fa-car-crash text-info me-2"></i> Vehicle safety inspection required'
+                ];
+            } else {
+                recommendations = [
+                    '<i class="fas fa-stethoscope text-success me-2"></i> Basic medical evaluation recommended',
+                    '<i class="fas fa-ice-pack text-success me-2"></i> Minor first aid may be sufficient',
+                    '<i class="fas fa-user-check text-success me-2"></i> Monitor for delayed symptoms',
+                    '<i class="fas fa-car text-success me-2"></i> Vehicle damage assessment needed',
+                    '<i class="fas fa-clipboard-check text-info me-2"></i> Document incident for insurance'
+                ];
+            }
+            
+            container.innerHTML = '<ul class="list-group list-group-flush">' +
+                recommendations.map(rec => `<li class="list-group-item">${rec}</li>`).join('') +
+                '</ul>';
+        }
+        
+        // Fill form with test data
+        function fillTestData(type) {
+            if (type === 'fatal') {
+                // High-risk scenario
+                setFormValue('crash_speed', 150);
+                setFormValue('impact_angle', 180);
+                setFormValue('driver_age', 75);
+                setFormValue('driver_experience', 1);
+                setFormValue('visibility_distance', 5);
+                setFormValue('vehicle_age', 25);
+                setFormValue('alcohol_level', 0.2);
+                setFormValue('weather_conditions', 'Heavy Rain');
+                setFormValue('road_conditions', 'Icy');
+                setFormValue('crash_type', 'Head-on');
+                setFormValue('vehicle_type', 'Motorcycle');
+                setFormValue('distraction_level', 'Phone');
+                setFormValue('time_of_day', 'Night');
+                setFormValue('traffic_density', 'Heavy');
+                setRadioValue('airbag_deployed', 'No');
+                setRadioValue('seatbelt_used', 'No');
+                setRadioValue('brake_condition', 'Worn out');
+                setRadioValue('tire_condition', 'Worn out');
+                
+                showAlert('Fatal test scenario loaded. Click "Predict Severity" to analyze.', 'info');
+            } else if (type === 'minor') {
+                // Low-risk scenario
+                setFormValue('crash_speed', 30);
+                setFormValue('impact_angle', 45);
+                setFormValue('driver_age', 35);
+                setFormValue('driver_experience', 10);
+                setFormValue('visibility_distance', 200);
+                setFormValue('vehicle_age', 5);
+                setFormValue('alcohol_level', 0.0);
+                setFormValue('weather_conditions', 'Clear');
+                setFormValue('road_conditions', 'Dry');
+                setFormValue('crash_type', 'Rear');
+                setFormValue('vehicle_type', 'Sedan');
+                setFormValue('distraction_level', 'None');
+                setFormValue('time_of_day', 'Day');
+                setFormValue('traffic_density', 'Light');
+                setRadioValue('airbag_deployed', 'Yes');
+                setRadioValue('seatbelt_used', 'Yes');
+                setRadioValue('brake_condition', 'Good');
+                setRadioValue('tire_condition', 'Good');
+                
+                showAlert('Minor injury test scenario loaded. Click "Predict Severity" to analyze.', 'info');
+            }
+        }
+        
+        // Helper function to set form value
+        function setFormValue(fieldName, value) {
+            const element = document.getElementById(fieldName);
+            if (element) {
+                element.value = value;
+            }
+        }
+        
+        // Helper function to set radio value
+        function setRadioValue(fieldName, value) {
+            const element = document.querySelector(`input[name="${fieldName}"][value="${value}"]`);
+            if (element) {
+                element.checked = true;
+            }
+        }
+        
+        // Validate form
+        function validateForm() {
+            const form = document.getElementById('predictionForm');
+            return form.checkValidity();
+        }
+        
+        // Update model status
+        function updateModelStatus(data) {
+            const modelStatusBadge = document.getElementById('modelStatusBadge');
+            const featureCountBadge = document.getElementById('featureCountBadge');
+            const totalFeatures = document.getElementById('totalFeatures');
+            
+            if (data.success) {
+                modelStatusBadge.className = 'badge bg-success';
+                modelStatusBadge.innerHTML = '<i class="fas fa-check-circle me-1"></i> Model Ready';
+                
+                const total = data.feature_counts.total;
+                featureCountBadge.className = 'badge bg-info';
+                featureCountBadge.innerHTML = `<i class="fas fa-list me-1"></i> Features: ${total}`;
+                
+                totalFeatures.textContent = total;
+            } else {
+                modelStatusBadge.className = 'badge bg-danger';
+                modelStatusBadge.innerHTML = '<i class="fas fa-exclamation-circle me-1"></i> Model Error';
+            }
+        }
+        
+        // Check system health
+        function checkHealth() {
+            fetch('/health')
+                .then(response => response.json())
+                .then(data => {
+                    const healthStatus = document.getElementById('healthStatus');
+                    if (data.status === 'healthy') {
+                        healthStatus.className = 'badge bg-success';
+                        healthStatus.textContent = 'Healthy';
+                    } else {
+                        healthStatus.className = 'badge bg-danger';
+                        healthStatus.textContent = 'Unhealthy';
+                    }
+                    
+                    // Update health modal content
+                    const healthDetails = document.getElementById('healthStatusDetails');
+                    healthDetails.innerHTML = `
+                        <div class="list-group">
+                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                Model Loaded
+                                <span class="badge ${data.model_loaded ? 'bg-success' : 'bg-danger'}">
+                                    ${data.model_loaded ? 'Yes' : 'No'}
+                                </span>
+                            </div>
+                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                Model Type
+                                <span class="badge bg-info">${data.model_type}</span>
+                            </div>
+                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                Features Available
+                                <span class="badge ${data.features_available ? 'bg-success' : 'bg-danger'}">
+                                    ${data.features_available ? 'Yes' : 'No'}
+                                </span>
+                            </div>
+                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                Total Features
+                                <span class="badge bg-primary">${data.feature_counts?.total || 0}</span>
+                            </div>
+                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                Server Time
+                                <span class="text-muted">${new Date(data.server_time).toLocaleTimeString()}</span>
+                            </div>
+                        </div>
+                    `;
+                })
+                .catch(error => {
+                    console.error('Health check error:', error);
+                    const healthStatus = document.getElementById('healthStatus');
+                    healthStatus.className = 'badge bg-danger';
+                    healthStatus.textContent = 'Error';
+                });
+        }
+        
+        // Show loading overlay
+        function showLoading(message) {
+            const overlay = document.getElementById('loadingOverlay');
+            if (overlay) {
+                overlay.classList.remove('d-none');
+                if (message) {
+                    overlay.querySelector('p').textContent = message;
+                }
+            }
+        }
+        
+        // Hide loading overlay
+        function hideLoading() {
+            const overlay = document.getElementById('loadingOverlay');
+            if (overlay) {
+                overlay.classList.add('d-none');
+            }
+        }
+        
+        // Show alert
+        function showAlert(message, type = 'info') {
+            const alertContainer = document.getElementById('alertContainer');
+            const alertId = 'alert-' + Date.now();
+            
+            const alertHtml = `
+                <div id="${alertId}" class="alert alert-${type} alert-dismissible fade show" role="alert">
+                    <div class="d-flex align-items-center">
+                        <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'warning' ? 'exclamation-triangle' : type === 'danger' ? 'times-circle' : 'info-circle'} me-2"></i>
+                        <div>${message}</div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+            
+            alertContainer.innerHTML = alertHtml;
+            
+            // Auto-dismiss after 5 seconds
+            setTimeout(() => {
+                const alert = document.getElementById(alertId);
+                if (alert) {
+                    alert.remove();
+                }
+            }, 5000);
+        }
+        
+        // Toggle theme
+        function toggleTheme() {
+            const body = document.body;
+            const currentTheme = body.getAttribute('data-theme');
+            
+            if (currentTheme === 'dark') {
+                body.removeAttribute('data-theme');
+                localStorage.setItem('theme', 'light');
+                showAlert('Switched to light theme', 'info');
+            } else {
+                body.setAttribute('data-theme', 'dark');
+                localStorage.setItem('theme', 'dark');
+                showAlert('Switched to dark theme', 'info');
+            }
+        }
+        
+        // Show help modal
+        function showHelp() {
+            const helpModal = new bootstrap.Modal(document.getElementById('helpModal'));
+            helpModal.show();
+        }
+        
+        // Show health modal
+        function showHealthModal() {
+            const healthModal = new bootstrap.Modal(document.getElementById('healthModal'));
+            healthModal.show();
+        }
+        
+        // Download results
+        function downloadResults() {
+            if (!currentPrediction) {
+                showAlert('No prediction results to download.', 'warning');
+                return;
+            }
+            
+            const formData = new FormData(document.getElementById('predictionForm'));
+            let inputData = {};
+            
+            for (let [key, value] of formData.entries()) {
+                inputData[key] = value;
+            }
+            
+            const report = {
+                prediction: currentPrediction,
+                input_data: inputData,
+                generated_at: new Date().toISOString(),
+                application: 'Car Crash Severity Predictor'
+            };
+            
+            const dataStr = JSON.stringify(report, null, 2);
+            const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+            const exportFileDefaultName = `crash_prediction_${Date.now()}.json`;
+            
+            const linkElement = document.createElement('a');
+            linkElement.setAttribute('href', dataUri);
+            linkElement.setAttribute('download', exportFileDefaultName);
+            linkElement.click();
+            
+            showAlert('Report downloaded successfully', 'success');
+        }
+        
+        // Share results
+        function shareResults() {
+            if (!currentPrediction) {
+                showAlert('No prediction results to share.', 'warning');
+                return;
+            }
+            
+            if (navigator.share) {
+                navigator.share({
+                    title: 'Car Crash Severity Prediction',
+                    text: `Prediction: ${currentPrediction.prediction} (Risk: ${currentPrediction.risk_level})`,
+                    url: window.location.href
+                })
+                .then(() => showAlert('Results shared successfully', 'success'))
+                .catch(error => {
+                    if (error.name !== 'AbortError') {
+                        showAlert('Sharing failed: ' + error.message, 'danger');
+                    }
+                });
+            } else {
+                // Fallback: Copy to clipboard
+                const text = `Car Crash Severity Prediction:\n\nPrediction: ${currentPrediction.prediction}\nRisk Level: ${currentPrediction.risk_level}\nConfidence: ${(currentPrediction.confidence * 100).toFixed(1)}%\n\nGenerated at: ${new Date().toLocaleString()}`;
+                
+                navigator.clipboard.writeText(text)
+                    .then(() => showAlert('Results copied to clipboard', 'success'))
+                    .catch(() => showAlert('Failed to copy results', 'danger'));
+            }
+        }
+        
+        // Set up keyboard shortcuts
+        function setupKeyboardShortcuts() {
+            document.addEventListener('keydown', function(e) {
+                // Ctrl+Enter to submit form
+                if (e.ctrlKey && e.key === 'Enter') {
+                    e.preventDefault();
+                    document.querySelector('#predictionForm button[type="submit"]').click();
+                }
+                
+                // F1 for help
+                if (e.key === 'F1') {
+                    e.preventDefault();
+                    showHelp();
+                }
+                
+                // F5 for health check
+                if (e.key === 'F5') {
+                    e.preventDefault();
+                    checkHealth();
+                }
+            });
+        }
+        
+        // Initialize tooltips
+        function initTooltips() {
+            const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+            tooltipTriggerList.map(function (tooltipTriggerEl) {
+                return new bootstrap.Tooltip(tooltipTriggerEl);
+            });
+        }
+        
+        // Export functions to global scope
+        window.fillTestData = fillTestData;
+        window.toggleTheme = toggleTheme;
+        window.showHelp = showHelp;
+        window.checkHealth = checkHealth;
+        window.downloadResults = downloadResults;
+        window.shareResults = shareResults;
+    </script>
+</body>
+</html>
