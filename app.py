@@ -270,152 +270,133 @@ def get_default_value(feature_name):
     else:
         return 'Unknown'
 
+# Binary encoding map (must match retrain_model.py)
+BINARY_ENCODING_MAP = {
+    'Airbag Deployed':  {'Yes': 1, 'No': 0},
+    'Seatbelt Used':    {'Yes': 1, 'No': 0},
+    'Brake Condition':  {'Good': 1, 'Worn out': 0},
+    'Tire Condition':   {'Good': 1, 'Worn out': 0},
+}
+
 def prepare_input_data(form_data):
-    """Prepare form data for model prediction with exact matching"""
+    """Prepare form data for model prediction.
+    Applies the same binary-encoding + get_dummies pipeline used in retrain_model.py.
+    """
     print(f"📋 Preparing data from {len(form_data)} form fields")
-    
-    # Debug: Show all form data received
     print("📄 Form data received:")
     for key, value in form_data.items():
         print(f"  '{key}': {value}")
-    
-    # Create a DataFrame with all features initialized with safe defaults
-    model_input = {}
-    
-    # First, set default values for all expected features
-    for feature in all_features:
-        model_input[feature] = get_default_value(feature)
-    
-    # Create comprehensive mapping from form field names to model feature names
-    # This mapping should match what your frontend sends
+
+    # ── Map form field names → model feature names ────────────────────────────
     form_to_model_mapping = {
-        # Numeric features
-        'crash_speed': 'Crash Speed (km/h)',
-        'crash_speed_km_h': 'Crash Speed (km/h)',
-        'impact_angle': 'Impact Angle (degrees)',
-        'driver_age': 'Driver Age',
-        'driver_experience': 'Driver Experience (years)',
-        'visibility_distance': 'Visibility Distance (m)',
-        'vehicle_age': 'Vehicle Age (years)',
-        'alcohol_level': 'Alcohol Level (BAC%)',
-        
-        # Categorical features
+        # Numeric
+        'crash_speed':        'Crash Speed (km/h)',
+        'crash_speed_km_h':   'Crash Speed (km/h)',
+        'impact_angle':       'Impact Angle (degrees)',
+        'driver_age':         'Driver Age',
+        'driver_experience':  'Driver Experience (years)',
+        'visibility_distance':'Visibility Distance (m)',
+        'vehicle_age':        'Vehicle Age (years)',
+        'alcohol_level':      'Alcohol Level (BAC%)',
+        # Categorical
         'weather_conditions': 'Weather Conditions',
-        'weather': 'Weather Conditions',
-        'road_conditions': 'Road Conditions',
-        'road': 'Road Conditions',
-        'crash_type': 'Crash Type',
-        'vehicle_type': 'Vehicle Type',
-        'distraction_level': 'Distraction Level',
-        'time_of_day': 'Time of Day',
-        'traffic_density': 'Traffic Density',
-        'traffic': 'Traffic Density',
-        
-        # Binary features
-        'airbag_deployed': 'Airbag Deployed',
-        'airbag': 'Airbag Deployed',
-        'seatbelt_used': 'Seatbelt Used',
-        'seatbelt': 'Seatbelt Used',
-        'brake_condition': 'Brake Condition',
-        'brake': 'Brake Condition',
-        'tire_condition': 'Tire Condition',
-        'tire': 'Tire Condition'
+        'weather':            'Weather Conditions',
+        'road_conditions':    'Road Conditions',
+        'road':               'Road Conditions',
+        'crash_type':         'Crash Type',
+        'vehicle_type':       'Vehicle Type',
+        'distraction_level':  'Distraction Level',
+        'time_of_day':        'Time of Day',
+        'traffic_density':    'Traffic Density',
+        'traffic':            'Traffic Density',
+        # Binary
+        'airbag_deployed':    'Airbag Deployed',
+        'airbag':             'Airbag Deployed',
+        'seatbelt_used':      'Seatbelt Used',
+        'seatbelt':           'Seatbelt Used',
+        'brake_condition':    'Brake Condition',
+        'brake':              'Brake Condition',
+        'tire_condition':     'Tire Condition',
+        'tire':               'Tire Condition',
     }
-    
-    # Also add direct mappings for any exact model feature names
+    # Add auto-generated simple names for all features
     for feature in all_features:
-        # Create simple version
         simple = feature.lower().replace('(', '').replace(')', '').replace(' ', '_').replace('%', '')
         form_to_model_mapping[simple] = feature
-    
-    # Apply form data
+
+    # ── Build raw row dict with defaults ─────────────────────────────────────
+    model_input = {feat: get_default_value(feat) for feat in all_features}
+
     matched_fields = 0
     for form_field, value in form_data.items():
-        # Clean form field name
-        clean_form_field = form_field.lower().strip().replace('-', '_')
-        
-        # Remove common prefixes
-        clean_form_field = clean_form_field.replace('input_', '').replace('field_', '')
-        
-        # Try to find matching model feature
+        clean = form_field.lower().strip().replace('-', '_').replace('input_', '').replace('field_', '')
         matched = False
-        
-        # Try exact match in mapping
-        if clean_form_field in form_to_model_mapping:
-            model_feature = form_to_model_mapping[clean_form_field]
-            model_input[model_feature] = value
+        if clean in form_to_model_mapping:
+            feat = form_to_model_mapping[clean]
+            model_input[feat] = value
             matched = True
             matched_fields += 1
-            print(f"  ✅ Direct match: '{form_field}' -> '{model_feature}': {value}")
+            print(f"  ✅ {form_field} -> {feat}: {value}")
         else:
-            # Try to find by partial match
-            for model_feature in all_features:
-                model_simple = model_feature.lower().replace('(', '').replace(')', '').replace(' ', '_')
-                if clean_form_field in model_simple or model_simple in clean_form_field:
-                    model_input[model_feature] = value
+            for feat in all_features:
+                simple = feat.lower().replace('(', '').replace(')', '').replace(' ', '_')
+                if clean in simple or simple in clean:
+                    model_input[feat] = value
                     matched = True
                     matched_fields += 1
-                    print(f"  ✅ Partial match: '{form_field}' -> '{model_feature}': {value}")
+                    print(f"  ✅ partial {form_field} -> {feat}: {value}")
                     break
-        
         if not matched:
-            print(f"  ⚠️ Form field '{form_field}' not matched to any model feature")
-    
-    print(f"  Total matched fields: {matched_fields}/{len(form_data)}")
-    
-    # Create DataFrame
+            print(f"  ⚠️ '{form_field}' not matched")
+    print(f"  Matched {matched_fields}/{len(form_data)} fields")
+
     df = pd.DataFrame([model_input])
-    
-    # CRITICAL: Ensure correct data types for the Pipeline
-    for feature in df.columns:
-        if feature in binary_features:
-            # Convert to string and map values
-            df[feature] = df[feature].astype(str)
-            if feature == 'Airbag Deployed':
-                df[feature] = df[feature].map({'yes': 'Yes', 'no': 'No', 'Yes': 'Yes', 'No': 'No'}).fillna('Yes')
-            elif feature == 'Seatbelt Used':
-                df[feature] = df[feature].map({'yes': 'Yes', 'no': 'No', 'Yes': 'Yes', 'No': 'No'}).fillna('Yes')
-            elif feature == 'Brake Condition':
-                df[feature] = df[feature].map({'good': 'Good', 'worn_out': 'Worn out', 'worn out': 'Worn out', 'Good': 'Good', 'Worn out': 'Worn out'}).fillna('Good')
-            elif feature == 'Tire Condition':
-                df[feature] = df[feature].map({'good': 'Good', 'worn_out': 'Worn out', 'worn out': 'Worn out', 'Good': 'Good', 'Worn out': 'Worn out'}).fillna('Good')
-        
-        elif feature in categorical_features:
-            df[feature] = df[feature].astype(str)
-        
-        elif feature in numeric_features:
-            # Convert to float, use default if conversion fails
-            try:
-                df[feature] = pd.to_numeric(df[feature], errors='coerce')
-            except:
-                df[feature] = get_default_value(feature)
-            
-            # Fill NaN with default
-            if df[feature].isna().any():
-                df[feature] = get_default_value(feature)
-    
-    # Ensure correct column order (IMPORTANT for Pipeline!)
-    if all_features:
-        # Add any missing columns
-        for col in all_features:
-            if col not in df.columns:
-                df[col] = get_default_value(col)
-        
-        # Reorder columns to match training data order
-        df = df[all_features]
-    
-    print(f"📊 Prepared data shape: {df.shape}")
-    print(f"📋 Data preview (first 5 features):")
-    for col in df.columns[:5]:
-        print(f"  {col}: {df[col].iloc[0]} ({df[col].dtype})")
-    
-    # Debug: Check some critical values
-    print(f"🔍 Checking critical safety features:")
-    critical_features = ['Crash Speed (km/h)', 'Alcohol Level (BAC%)', 'Airbag Deployed', 'Seatbelt Used']
-    for feat in critical_features:
+
+    # ── Numeric coercion ─────────────────────────────────────────────────────
+    for feat in numeric_features:
         if feat in df.columns:
-            print(f"  {feat}: {df[feat].iloc[0]}")
-    
+            df[feat] = pd.to_numeric(df[feat], errors='coerce').fillna(get_default_value(feat))
+
+    # ── Binary encoding (Yes/No -> 1/0, Good/Worn out -> 1/0) ────────────────
+    for feat, mapping in BINARY_ENCODING_MAP.items():
+        if feat in df.columns:
+            raw = str(df[feat].iloc[0]).strip()
+            # normalise casing variants
+            raw_normalised = raw.replace('_', ' ').title()
+            df[feat] = mapping.get(raw, mapping.get(raw_normalised, list(mapping.values())[0]))
+
+    # ── One-hot encode categorical features ───────────────────────────────────
+    # We ensure all categories seen during training are present
+    cat_categories = {}
+    if meta and 'preprocessing_info' in meta:
+        cat_categories = meta['preprocessing_info'].get('categorical_categories', {})
+
+    for feat in categorical_features:
+        if feat in df.columns:
+            df[feat] = df[feat].astype(str)
+
+    df = pd.get_dummies(df, columns=categorical_features)
+
+    # ── Align columns to training schema ─────────────────────────────────────
+    encoded_columns = []
+    if meta and 'preprocessing_info' in meta:
+        encoded_columns = meta['preprocessing_info'].get('encoded_columns', [])
+
+    if encoded_columns:
+        # Add any missing dummy columns (filled with 0)
+        for col in encoded_columns:
+            if col not in df.columns:
+                df[col] = 0
+        # Keep only columns the model was trained on, in the right order
+        df = df[encoded_columns]
+    else:
+        # Fallback: keep numeric + binary only in original order
+        keep = [f for f in (numeric_features + binary_features) if f in df.columns]
+        df = df[keep]
+
+    print(f"📊 Encoded data shape: {df.shape}")
+    for col in list(df.columns)[:6]:
+        print(f"  {col}: {df[col].iloc[0]}")
     return df
 
 @app.route('/predict', methods=['POST'])

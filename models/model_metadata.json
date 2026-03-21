@@ -1,8 +1,14 @@
 {
     "model_info": {
         "model_type": "RandomForestClassifier",
-        "target_classes": ["Fatal", "Minor Injury", "Severe Injury"],
-        "training_date": "2024-01-15"
+        "target_classes": [
+            "Fatal",
+            "Minor Injury",
+            "Severe Injury"
+        ],
+        "training_date": "2025-03-13",
+        "n_samples": 6000,
+        "balanced": true
     },
     "preprocessing_info": {
         "numeric_features": [
@@ -48,6 +54,119 @@
             "Seatbelt Used",
             "Brake Condition",
             "Tire Condition"
-        ]
+        ],
+        "encoded_columns": [
+            "Crash Speed (km/h)",
+            "Impact Angle (degrees)",
+            "Driver Age",
+            "Driver Experience (years)",
+            "Visibility Distance (m)",
+            "Vehicle Age (years)",
+            "Alcohol Level (BAC%)",
+            "Airbag Deployed",
+            "Seatbelt Used",
+            "Brake Condition",
+            "Tire Condition",
+            "Weather Conditions_Clear",
+            "Weather Conditions_Fog",
+            "Weather Conditions_Heavy Rain",
+            "Weather Conditions_Rain",
+            "Weather Conditions_Snow",
+            "Road Conditions_Dry",
+            "Road Conditions_Icy",
+            "Road Conditions_Muddy",
+            "Road Conditions_Snowy",
+            "Road Conditions_Wet",
+            "Crash Type_Frontal",
+            "Crash Type_Head-on",
+            "Crash Type_Rear",
+            "Crash Type_Rollover",
+            "Crash Type_Side",
+            "Vehicle Type_Motorcycle",
+            "Vehicle Type_SUV",
+            "Vehicle Type_Sedan",
+            "Vehicle Type_Truck",
+            "Vehicle Type_Van",
+            "Distraction Level_Eating",
+            "Distraction Level_None",
+            "Distraction Level_Passenger",
+            "Distraction Level_Phone",
+            "Distraction Level_Radio",
+            "Time of Day_Dawn",
+            "Time of Day_Day",
+            "Time of Day_Dusk",
+            "Time of Day_Night",
+            "Traffic Density_Congested",
+            "Traffic Density_Heavy",
+            "Traffic Density_Light",
+            "Traffic Density_Medium"
+        ],
+        "binary_map": {
+            "Airbag Deployed": {
+                "Yes": 1,
+                "No": 0
+            },
+            "Seatbelt Used": {
+                "Yes": 1,
+                "No": 0
+            },
+            "Brake Condition": {
+                "Good": 1,
+                "Worn out": 0
+            },
+            "Tire Condition": {
+                "Good": 1,
+                "Worn out": 0
+            }
+        },
+        "categorical_categories": {
+            "Weather Conditions": [
+                "Clear",
+                "Fog",
+                "Heavy Rain",
+                "Rain",
+                "Snow"
+            ],
+            "Road Conditions": [
+                "Dry",
+                "Icy",
+                "Muddy",
+                "Snowy",
+                "Wet"
+            ],
+            "Crash Type": [
+                "Frontal",
+                "Head-on",
+                "Rear",
+                "Rollover",
+                "Side"
+            ],
+            "Vehicle Type": [
+                "Motorcycle",
+                "SUV",
+                "Sedan",
+                "Truck",
+                "Van"
+            ],
+            "Distraction Level": [
+                "Eating",
+                "None",
+                "Passenger",
+                "Phone",
+                "Radio"
+            ],
+            "Time of Day": [
+                "Dawn",
+                "Day",
+                "Dusk",
+                "Night"
+            ],
+            "Traffic Density": [
+                "Congested",
+                "Heavy",
+                "Light",
+                "Medium"
+            ]
+        }
     }
 }
